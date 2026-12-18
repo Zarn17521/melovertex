@@ -85,6 +85,9 @@ namespace Ryujinx.Memory
         public static partial int close(int fd);
 
         [LibraryImport("libc", SetLastError = true)]
+        public static partial int dup(int fd);
+
+        [LibraryImport("libc", SetLastError = true)]
         public static partial int shm_open(IntPtr name, int oflag, uint mode);
 
         [LibraryImport("libc", SetLastError = true)]
