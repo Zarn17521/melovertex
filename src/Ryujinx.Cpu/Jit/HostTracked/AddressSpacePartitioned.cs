@@ -19,11 +19,14 @@ namespace Ryujinx.Cpu.Jit.HostTracked
         private readonly Action<ulong, IntPtr, ulong> _updatePtCallback;
         private readonly bool _useProtectionMirrors;
 
-        public AddressSpacePartitioned(MemoryTracking tracking, MemoryBlock backingMemory, NativePageTable nativePageTable, bool useProtectionMirrors)
+        public AddressSpacePartitioned(MemoryTracking tracking, MemoryBlock backingMemory, NativePageTable nativePageTable, bool useProtectionMirrors, bool enableDonorPool = false)
         {
             _backingMemory = backingMemory;
             _partitions = new();
-            _sharedPrivateMemoryAllocator = new PrivateMemoryAllocator(1UL << 32, MemoryAllocationFlags.Mirrorable);
+            if (enableDonorPool)
+            {
+                _sharedPrivateMemoryAllocator = new PrivateMemoryAllocator(1UL << 32, MemoryAllocationFlags.Mirrorable);
+            }
             _asAllocator = new(tracking, nativePageTable.Read, _partitions);
             _updatePtCallback = nativePageTable.Update;
             _useProtectionMirrors = useProtectionMirrors;
@@ -31,6 +34,11 @@ namespace Ryujinx.Cpu.Jit.HostTracked
 
         public void AddDonorMemoryBlock(MemoryBlock donorMemory)
         {
+            if (_sharedPrivateMemoryAllocator == null)
+            {
+                throw new InvalidOperationException("Donor pool was not enabled for this HostTracked process.");
+            }
+
             lock (_partitions)
             {
                 _sharedPrivateMemoryAllocator.AddExternalMemoryBlock(donorMemory);
@@ -404,7 +412,7 @@ namespace Ryujinx.Cpu.Jit.HostTracked
                 }
 
                 _partitions.Clear();
-                _sharedPrivateMemoryAllocator.Dispose();
+                _sharedPrivateMemoryAllocator?.Dispose();
                 _asAllocator.Dispose();
             }
         }
