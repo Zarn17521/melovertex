@@ -5,6 +5,7 @@ on:
     branches:
       - codex/melovertex-ram-donor-adapter-v1
     paths:
+      - "src/Ryujinx.Cpu/**"
       - "src/Ryujinx.Memory/**"
       - "src/Ryujinx.Tests.Memory/**"
       - ".github/workflows/ram-donor-memory-import.yml"
@@ -32,5 +33,7 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           global-json-file: global.json
+      - name: Build CPU memory manager
+        run: dotnet build src/Ryujinx.Cpu/Ryujinx.Cpu.csproj -c Release
       - name: Run memory tests
         run: dotnet test src/Ryujinx.Tests.Memory/Ryujinx.Tests.Memory.csproj -c Release
