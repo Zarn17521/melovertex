@@ -10,6 +10,8 @@ namespace Ryujinx.Cpu
     {
         public const ulong InvalidOffset = ulong.MaxValue;
 
+        public bool ExternalMappingEstablished { get; private set; }
+
         public class Block : IComparable<Block>
         {
             public MemoryBlock Memory { get; private set; }
@@ -175,6 +177,14 @@ namespace Ryujinx.Cpu
             var allocation = Allocate(size, alignment, CreateBlock);
 
             return new PrivateMemoryAllocation(this, allocation.Block, allocation.Offset, allocation.Size);
+        }
+
+        public void MarkMapped(Block block)
+        {
+            if (block?.KeepAlive == true)
+            {
+                ExternalMappingEstablished = true;
+            }
         }
 
         public void DisableExternalMemoryBlocks()
