@@ -215,9 +215,9 @@ namespace Ryujinx.Cpu.Jit.HostTracked
         public ulong Size { get; }
         public ulong EndAddress => Address + Size;
 
-        public AddressSpacePartition(AddressSpacePartitionAllocation baseMemory, MemoryBlock backingMemory, ulong address, ulong size, PrivateMemoryAllocator sharedPrivateMemoryAllocator = null)
+        public AddressSpacePartition(AddressSpacePartitionAllocation baseMemory, MemoryBlock backingMemory, ulong address, ulong size, PrivateMemoryAllocator sharedPrivateMemoryAllocator)
         {
-            _privateMemoryAllocator = sharedPrivateMemoryAllocator ?? throw new ArgumentNullException(nameof(sharedPrivateMemoryAllocator));
+            _privateMemoryAllocator = sharedPrivateMemoryAllocator;
             _mappingTree = new AddressIntrusiveRedBlackTree<Mapping>();
             _privateTree = new AddressIntrusiveRedBlackTree<PrivateMapping>();
             _treeLock = new ReaderWriterLockSlim();
