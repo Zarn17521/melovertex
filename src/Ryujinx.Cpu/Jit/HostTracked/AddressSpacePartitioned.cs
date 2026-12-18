@@ -25,7 +25,7 @@ namespace Ryujinx.Cpu.Jit.HostTracked
             _partitions = new();
             if (enableDonorPool)
             {
-                _sharedPrivateMemoryAllocator = new PrivateMemoryAllocator(1UL << 32, MemoryAllocationFlags.Mirrorable);
+                _sharedPrivateMemoryAllocator = new PrivateMemoryAllocator(1UL << 20, MemoryAllocationFlags.Mirrorable);
             }
             _asAllocator = new(tracking, nativePageTable.Read, _partitions);
             _updatePtCallback = nativePageTable.Update;
