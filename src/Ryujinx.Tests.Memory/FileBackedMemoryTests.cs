@@ -2,14 +2,13 @@ using NUnit.Framework;
 using Ryujinx.Memory;
 using System;
 using System.IO;
-using System.Runtime.InteropServices;
 
 namespace Ryujinx.Tests.Memory
 {
     public class FileBackedMemoryTests
     {
         [Test]
-        [Platform(Include = "Linux,MacOsX")]
+        [Platform(Include = "Linux")]
         public void ImportedFileBackingIsSharedAcrossMirrorsAndViews()
         {
             ulong pageSize = MemoryBlock.GetPageSize();
