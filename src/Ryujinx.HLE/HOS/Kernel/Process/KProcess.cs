@@ -1066,7 +1066,7 @@ namespace Ryujinx.HLE.HOS.Kernel.Process
 
             bool for64Bit = flags.HasFlag(ProcessCreationFlags.Is64Bit);
 
-            Context = _contextFactory.Create(KernelContext, Pid, 1UL << addrSpaceBits, InvalidAccessHandler, for64Bit);
+            Context = _contextFactory.Create(KernelContext, Pid, 1UL << addrSpaceBits, InvalidAccessHandler, for64Bit, flags.HasFlag(ProcessCreationFlags.IsApplication));
 
             MemoryManager = new KPageTable(KernelContext, CpuMemory, Context.AddressSpaceSize);
         }
