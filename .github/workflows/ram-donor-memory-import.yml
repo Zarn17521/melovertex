@@ -7,6 +7,7 @@ on:
     paths:
       - "src/MeloNX/MeloNX/App/Core/Ryujinx/ZNDonorAdapter.swift"
       - "src/Ryujinx.Cpu/**"
+      - "src/Ryujinx.HLE/**"
       - "src/Ryujinx.Memory/**"
       - "src/Ryujinx.Tests.Memory/**"
       - ".github/workflows/ram-donor-memory-import.yml"
@@ -14,6 +15,9 @@ on:
     branches:
       - XC-ios-ht
     paths:
+      - "src/MeloNX/MeloNX/App/Core/Ryujinx/ZNDonorAdapter.swift"
+      - "src/Ryujinx.Cpu/**"
+      - "src/Ryujinx.HLE/**"
       - "src/Ryujinx.Memory/**"
       - "src/Ryujinx.Tests.Memory/**"
       - ".github/workflows/ram-donor-memory-import.yml"
