@@ -126,6 +126,15 @@ private func znCloseSession(
     connection.invalidate()
 }
 
+/// Returns 1 only while the provider XPC session and region are held by this process.
+@_cdecl("ZNDonorIsConnected")
+public func ZNDonorIsConnected() -> Int32 {
+    let state = ZNDonorAdapterState.shared
+    state.lock.lock()
+    defer { state.lock.unlock() }
+    return state.connection != nil && state.sessionToken != nil && state.regionID != nil ? 1 : 0
+}
+
 @_cdecl("ZNDonorAcquireRegion")
 public func ZNDonorAcquireRegion(
     _ outputFD: UnsafeMutablePointer<Int32>?,
