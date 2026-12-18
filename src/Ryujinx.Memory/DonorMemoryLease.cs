@@ -31,8 +31,14 @@ namespace Ryujinx.Memory
 
             try
             {
-                if (Native.ZNDonorAcquireRegion(out fd, out ulong size) != 1 || fd < 0 || size == 0)
+                if (Native.ZNDonorAcquireRegion(out fd, out ulong size) != 1)
                 {
+                    return null;
+                }
+
+                if (fd < 0 || size == 0)
+                {
+                    TryReleaseNative();
                     return null;
                 }
 
