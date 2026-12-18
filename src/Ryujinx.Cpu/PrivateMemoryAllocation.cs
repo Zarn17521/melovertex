@@ -26,6 +26,11 @@ namespace Ryujinx.Cpu
             Size = size;
         }
 
+        public void MarkMapped()
+        {
+            _owner?.MarkMapped(_block);
+        }
+
         public (PrivateMemoryAllocation, PrivateMemoryAllocation) Split(ulong splitOffset)
         {
             PrivateMemoryAllocation left = new(_owner, _block, Offset, splitOffset);
