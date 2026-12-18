@@ -546,7 +546,9 @@ namespace Ryujinx.Cpu.Jit.HostTracked
                         }
                         catch
                         {
-                            // The failed view may not have been installed; continue with local backing.
+                            // Keep the donor allocation alive if the partially installed view cannot be removed.
+                            _privateMemoryAllocator.DisableExternalMemoryBlocks();
+                            throw;
                         }
 
                         allocation.Dispose();
