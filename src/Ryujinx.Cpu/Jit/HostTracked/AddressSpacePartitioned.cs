@@ -32,6 +32,8 @@ namespace Ryujinx.Cpu.Jit.HostTracked
             _useProtectionMirrors = useProtectionMirrors;
         }
 
+        public bool HasDonorMapping => _sharedPrivateMemoryAllocator?.ExternalMappingEstablished == true;
+
         public void AddDonorMemoryBlock(MemoryBlock donorMemory)
         {
             if (_sharedPrivateMemoryAllocator == null)
