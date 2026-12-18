@@ -14,6 +14,8 @@ namespace Ryujinx.Cpu
         {
             public MemoryBlock Memory { get; private set; }
             public ulong Size { get; }
+            public bool KeepAlive { get; }
+            private readonly bool _ownsMemory;
 
             private readonly struct Range : IComparable<Range>
             {
@@ -34,10 +36,12 @@ namespace Ryujinx.Cpu
 
             private readonly List<Range> _freeRanges;
 
-            public Block(MemoryBlock memory, ulong size)
+            public Block(MemoryBlock memory, ulong size, bool ownsMemory = true, bool keepAlive = false)
             {
                 Memory = memory;
                 Size = size;
+                _ownsMemory = ownsMemory;
+                KeepAlive = keepAlive;
                 _freeRanges = new List<Range>
                 {
                     new Range(0, size),
@@ -139,7 +143,10 @@ namespace Ryujinx.Cpu
 
             public virtual void Destroy()
             {
-                Memory.Dispose();
+                if (_ownsMemory)
+                {
+                    Memory.Dispose();
+                }
             }
         }
 
@@ -152,6 +159,18 @@ namespace Ryujinx.Cpu
             var allocation = Allocate(size, alignment, CreateBlock);
 
             return new PrivateMemoryAllocation(this, allocation.Block, allocation.Offset, allocation.Size);
+        }
+
+        public void AddExternalMemoryBlock(MemoryBlock memory)
+        {
+            ArgumentNullException.ThrowIfNull(memory);
+
+            if (memory.Size == 0)
+            {
+                throw new ArgumentOutOfRangeException(nameof(memory), "External memory block must not be empty.");
+            }
+
+            InsertBlock(new Block(memory, memory.Size, ownsMemory: false, keepAlive: true));
         }
 
         private Block CreateBlock(MemoryBlock memory, ulong size)
@@ -229,7 +248,7 @@ namespace Ryujinx.Cpu
         {
             block.Free(offset, size);
 
-            if (block.IsTotallyFree())
+            if (block.IsTotallyFree() && !block.KeepAlive)
             {
                 for (int i = 0; i < _blocks.Count; i++)
                 {
@@ -244,7 +263,7 @@ namespace Ryujinx.Cpu
             }
         }
 
-        private void InsertBlock(T block)
+        protected void InsertBlock(T block)
         {
             int index = _blocks.BinarySearch(block);
             if (index < 0)
