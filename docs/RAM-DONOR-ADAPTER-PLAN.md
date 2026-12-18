@@ -4,8 +4,9 @@
 
 - Branch: `codex/melovertex-ram-donor-adapter-v1`
 - Base: `XC-ios-ht`
-- Current state: source audit and implementation boundary only.
-- Donor mapping: **not implemented / not tested**.
+- Current state: source audit plus an isolated file-backed shared-memory import primitive.
+- Donor protocol/session integration and guest DRAM/heap mapping: **not implemented / not tested**.
+- File-backed memory primitive: implemented; CI test added, but no successful run has been observed yet.
 - No changes to Strata, NxNative, the donor ABI, or BOTW integration.
 
 ## Confirmed source path
@@ -58,4 +59,12 @@ The external region must expose a stable mapping source for the lifetime of ever
 
 ## Current blocker
 
-The current `MachJitWorkaround` API only creates and remaps memory allocated within the current task. It has no API for importing the Strata provider's file-backed region. The first implementation task is therefore a separately testable iOS file-backed mapping primitive, not a change to the JIT mapping code.
+The first isolated layer is now present:
+- `MemoryBlock.FromFileDescriptor(fd, size)` imports a validated shared file descriptor.
+- Unix platforms duplicate the descriptor and map views from that descriptor.
+- iOS maps the file with `MAP_SHARED`, retains the mapping address as the source for `vm_remap`, and releases it with `munmap`.
+- A memory test checks writes through a mirror and a mapped alias against the same backing file.
+
+This is only a low-level primitive. It does **not** yet prove that `vm_remap` of a file-backed mapping works on the target iOS release, and it is not connected to `Switch.Memory`, guest DRAM, the Strata broker endpoint, or a real guest heap. Do not enable it in production until CI and an iOS device test pass.
+
+The next blocking work is to implement the Strata Library broker client in the MeloNX host process, acquire/release the Provider region with the existing protocol, then integrate the imported block at a guest memory range whose semantics are proven from the Ryujinx HLE allocation path. The current `Switch.Memory` is a contiguous DRAM block; a 768 MiB donor region cannot simply replace a multi-GiB DRAM block. A composite or explicitly mapped guest-heap design is required. No guest heap address or range is assumed.
