@@ -15,13 +15,19 @@ namespace Ryujinx.Cpu.Jit.HostTracked
         private readonly MemoryBlock _backingMemory;
         private readonly List<AddressSpacePartition> _partitions;
         private readonly AddressSpacePartitionAllocator _asAllocator;
+        private readonly PrivateMemoryAllocator _sharedPrivateMemoryAllocator;
         private readonly Action<ulong, IntPtr, ulong> _updatePtCallback;
         private readonly bool _useProtectionMirrors;
 
-        public AddressSpacePartitioned(MemoryTracking tracking, MemoryBlock backingMemory, NativePageTable nativePageTable, bool useProtectionMirrors)
+        public AddressSpacePartitioned(MemoryTracking tracking, MemoryBlock backingMemory, NativePageTable nativePageTable, bool useProtectionMirrors, MemoryBlock donorMemory = null)
         {
             _backingMemory = backingMemory;
             _partitions = new();
+            if (donorMemory != null)
+            {
+                _sharedPrivateMemoryAllocator = new PrivateMemoryAllocator(1UL << 32, MemoryAllocationFlags.Mirrorable);
+                _sharedPrivateMemoryAllocator.AddExternalMemoryBlock(donorMemory);
+            }
             _asAllocator = new(tracking, nativePageTable.Read, _partitions);
             _updatePtCallback = nativePageTable.Update;
             _useProtectionMirrors = useProtectionMirrors;
@@ -376,7 +382,7 @@ namespace Ryujinx.Cpu.Jit.HostTracked
 
         private AddressSpacePartition CreateAsPartition(ulong va, ulong size)
         {
-            return new(CreateAsPartitionAllocation(va, size), _backingMemory, va, size);
+            return new(CreateAsPartitionAllocation(va, size), _backingMemory, va, size, _sharedPrivateMemoryAllocator);
         }
 
         public AddressSpacePartitionAllocation CreateAsPartitionAllocation(ulong va, ulong size)
@@ -394,6 +400,7 @@ namespace Ryujinx.Cpu.Jit.HostTracked
                 }
 
                 _partitions.Clear();
+                _sharedPrivateMemoryAllocator?.Dispose();
                 _asAllocator.Dispose();
             }
         }
