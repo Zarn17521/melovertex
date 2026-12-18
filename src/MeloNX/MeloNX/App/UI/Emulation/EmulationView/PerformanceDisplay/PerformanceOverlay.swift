@@ -1,76 +1,62 @@
-//
-//  Untitled.swift
-//  MeloNX
-//
-//  Created by Stossy11 on 21/12/2024.
-//
-
 import SwiftUI
 
-struct PerformanceOverlayView: View  {
-    @StateObject private var memorymonitor = MemoryUsageMonitor()
-    
-    @StateObject private var fpsmonitor = FPSMonitor()
-    @State private var batteryLevel: Int = Int(UIDevice.current.batteryLevel * 100)
-    
-    @AppStorage("showBatteryPercentage") var showBatteryPercentage: Bool = false
-    
-    @AppStorage("horizontalorvertical") var horizontalorvertical: Bool = false
-    
-    @ViewBuilder
-    var content: some View {
-        if horizontalorvertical {
-            HStack(spacing: 8) {
-                if showBatteryPercentage {
-                    Text("Battery: \(batteryLevel)%")
-                        .foregroundStyle(.white)
-                }
-                Text("\(fpsmonitor.formatFPS())")
-                    .foregroundStyle(.white)
-                Text("RAM: " + memorymonitor.formatMemorySize(memorymonitor.memoryUsage))
-                    .foregroundStyle(.white)
-            }
-            .padding(10)
-        } else {
-            VStack(alignment: .trailing, spacing: 8) {
-                if showBatteryPercentage {
-                    Text("Battery: \(batteryLevel)%")
-                        .foregroundStyle(.white)
-                }
-                Text("\(fpsmonitor.formatFPS())")
-                    .foregroundStyle(.white)
-                Text("RAM: " + memorymonitor.formatMemorySize(memorymonitor.memoryUsage))
-                    .foregroundStyle(.white)
-            }
-            .padding(10)
-            .frame(minWidth: 150)
-        }
+struct PerformanceOverlayView: View {
+    @StateObject private var memoryMonitor = MemoryUsageMonitor()
+
+    private var donorIsMapped: Bool {
+        ZNDonorIsConnected() == 1
     }
-    
+
     var body: some View {
-        Group {
-            if #available(iOS 19.0, *), !NativeSettingsManager.shared.disableLiquidGlass.value {
-                GlassEffectContainer {
-                    content
-                        .glassEffect(.clear.tint(.black.opacity(0.6)),in: RoundedRectangle(cornerRadius: 5))
+        TimelineView(.periodic(from: .now, by: 1)) { _ in
+            VStack(alignment: .leading, spacing: 9) {
+                Text("SYSTEM")
+                    .font(.system(size: 10, weight: .bold, design: .rounded))
+                    .tracking(1.2)
+                    .foregroundStyle(.white.opacity(0.62))
+
+                HStack(spacing: 12) {
+                    Image(systemName: "memorychip")
+                        .font(.system(size: 15, weight: .semibold))
+                        .foregroundStyle(.white.opacity(0.9))
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Memory Used")
+                            .font(.system(size: 11, weight: .medium))
+                            .foregroundStyle(.white.opacity(0.65))
+                        Text(memoryMonitor.formatMemorySize(memoryMonitor.memoryUsage))
+                            .font(.system(size: 14, weight: .semibold, design: .rounded))
+                            .monospacedDigit()
+                            .foregroundStyle(.white)
+                    }
                 }
-            } else {
-                content
-                    .background(Color.black.opacity(0.7))
+
+                HStack(spacing: 12) {
+                    Image(systemName: "externaldrive.connected.to.line.below")
+                        .font(.system(size: 15, weight: .semibold))
+                        .foregroundStyle(.white.opacity(0.9))
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("RAM Donor")
+                            .font(.system(size: 11, weight: .medium))
+                            .foregroundStyle(.white.opacity(0.65))
+                        HStack(spacing: 5) {
+                            Circle()
+                                .fill(donorIsMapped ? Color.green : Color.orange)
+                                .frame(width: 6, height: 6)
+                            Text(donorIsMapped ? "Region mapped" : "Not connected")
+                                .font(.system(size: 12, weight: .semibold))
+                                .foregroundStyle(.white)
+                        }
+                    }
+                }
+            }
+            .padding(.horizontal, 13)
+            .padding(.vertical, 11)
+            .background(.black.opacity(0.72), in: RoundedRectangle(cornerRadius: 12))
+            .overlay {
+                RoundedRectangle(cornerRadius: 12)
+                    .stroke(.white.opacity(0.12), lineWidth: 1)
             }
         }
-        .onAppear() {
-            UIDevice.current.isBatteryMonitoringEnabled = true
-            batteryLevel = Int(UIDevice.current.batteryLevel * 100)
-            
-            NotificationCenter.default.addObserver(
-                forName: UIDevice.batteryLevelDidChangeNotification,
-                object: nil,
-                queue: .main
-            ) { _ in
-                batteryLevel = Int(UIDevice.current.batteryLevel * 100)
-            }
-        }
+        .fixedSize()
     }
 }
-
