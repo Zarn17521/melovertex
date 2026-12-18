@@ -138,6 +138,11 @@ namespace Ryujinx.Cpu
 
             public int CompareTo(Block other)
             {
+                if (KeepAlive != other.KeepAlive)
+                {
+                    return KeepAlive ? -1 : 1;
+                }
+
                 return Size.CompareTo(other.Size);
             }
 
