@@ -194,10 +194,9 @@ namespace Ryujinx.Cpu.Jit
         {
             lock (_donorLock)
             {
-                if (_donorLease != null && !_donorMapAcknowledged)
+                if (_donorLease != null && !_donorMapAcknowledged && _addressSpace.HasDonorMapping)
                 {
-                    _donorMapAcknowledged = true;
-                    _donorLease.ConfirmMapped();
+                    _donorMapAcknowledged = _donorLease.ConfirmMapped();
                 }
             }
         }
