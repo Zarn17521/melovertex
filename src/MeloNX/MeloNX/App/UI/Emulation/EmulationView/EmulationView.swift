@@ -226,9 +226,9 @@ struct EmulationView: View {
                 // UIDevice.current.orientation
                 rotationlock.toggle()
                 if rotationlock {
-                    OrientationManager.lockCurrentOrientation(UIDevice.current.orientation)
+                    OrientationManager.lockCurrentOrientation()
                 } else {
-                    OrientationManager.lockOrientation(.all, rotateTo: UIDevice.current.orientation)
+                    OrientationManager.unlockOrientation()
                 }
             } label: {
                 Label {
