@@ -8,7 +8,7 @@ namespace Ryujinx.Memory
     /// Owns a Strata Provider region for the lifetime of its imported MemoryBlock.
     /// The Provider release handshake is sent only after every HostTracked view is unmapped.
     /// </summary>
-    internal sealed class DonorMemoryLease : IDisposable
+    public sealed class DonorMemoryLease : IDisposable
     {
         public MemoryBlock Memory { get; }
 
@@ -46,14 +46,6 @@ namespace Ryujinx.Memory
                     throw new SystemException("Failed to close the imported Donor region descriptor.");
                 }
 
-                if (Native.ZNDonorConfirmRegionMapped(size) != 1)
-                {
-                    memory.Dispose();
-                    memory = null;
-                    Native.ZNDonorReleaseRegion();
-                    return null;
-                }
-
                 DonorMemoryLease lease = new(memory);
                 memory = null;
 
@@ -71,6 +63,12 @@ namespace Ryujinx.Memory
 
                 return null;
             }
+        }
+
+        public bool ConfirmMapped()
+        {
+            return Volatile.Read(ref _disposed) == 0 &&
+                Native.ZNDonorConfirmRegionMapped(Memory.Size) == 1;
         }
 
         public void Dispose()
