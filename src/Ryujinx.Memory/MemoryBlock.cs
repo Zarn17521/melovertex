@@ -13,6 +13,7 @@ namespace Ryujinx.Memory
         private readonly bool _isMirror;
         private readonly bool _viewCompatible;
         private readonly bool _forJit;
+        private readonly bool _isFileBackedSharedMemory;
         private DualMappedJitAllocator _dualMappedAllocator;
         private IntPtr _sharedMemory;
         private IntPtr _pointer;
@@ -92,6 +93,49 @@ namespace Ryujinx.Memory
             _isMirror = true;
         }
         
+        private MemoryBlock(ulong size, IntPtr sharedMemory, bool fileBacked)
+        {
+            _sharedMemory = sharedMemory;
+            _pointer = MemoryManagement.MapSharedMemory(sharedMemory, size);
+            if (_pointer == IntPtr.Zero || _pointer == (IntPtr)(-1))
+            {
+                throw new SystemException("Failed to map imported shared memory.");
+            }
+
+            Size = size;
+            _usesSharedMemory = true;
+            _isFileBackedSharedMemory = fileBacked;
+            _rxPointer = _pointer;
+        }
+
+        /// <summary>
+        /// Creates a memory block backed by an existing, validated shared file descriptor.
+        /// The descriptor remains owned by the caller and may be closed after this method returns.
+        /// </summary>
+        public static MemoryBlock FromFileDescriptor(int fd, ulong size)
+        {
+            if (fd < 0)
+            {
+                throw new ArgumentOutOfRangeException(nameof(fd));
+            }
+
+            if (size == 0 || size % (ulong)GetPageSize() != 0)
+            {
+                throw new ArgumentOutOfRangeException(nameof(size), "The imported region must be non-empty and host-page aligned.");
+            }
+
+            IntPtr sharedMemory = MemoryManagement.CreateFileBackedSharedMemory(fd, size);
+            try
+            {
+                return new MemoryBlock(size, sharedMemory, fileBacked: true);
+            }
+            catch
+            {
+                MemoryManagement.DestroyFileBackedSharedMemory(sharedMemory);
+                throw;
+            }
+        }
+
         /// <summary>
         /// Creates a memory block that shares the backing storage with this block.
         /// The memory and page commitments will be shared, however memory protections are separate.
@@ -443,7 +487,14 @@ namespace Ryujinx.Memory
 
                 if (sharedMemory != IntPtr.Zero)
                 {
-                    MemoryManagement.DestroySharedMemory(sharedMemory);
+                    if (_isFileBackedSharedMemory)
+                    {
+                        MemoryManagement.DestroyFileBackedSharedMemory(sharedMemory);
+                    }
+                    else
+                    {
+                        MemoryManagement.DestroySharedMemory(sharedMemory);
+                    }
                 }
             }
         }
