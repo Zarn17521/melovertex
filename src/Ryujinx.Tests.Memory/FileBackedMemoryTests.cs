@@ -42,6 +42,35 @@ namespace Ryujinx.Tests.Memory
         }
 
         [Test]
+        [Platform(Include = "MacOsX")]
+        public void ImportedFileBackingSharesWritesAcrossMirrors()
+        {
+            ulong pageSize = MemoryBlock.GetPageSize();
+            ulong size = pageSize * 4;
+            string path = Path.Combine(Path.GetTempPath(), $"ryujinx-donor-{Guid.NewGuid():N}.region");
+
+            try
+            {
+                using FileStream file = new(path, FileMode.CreateNew, FileAccess.ReadWrite, FileShare.ReadWrite);
+                file.SetLength((long)size);
+
+                using MemoryBlock backing = MemoryBlock.FromFileDescriptor(
+                    file.SafeFileHandle.DangerousGetHandle().ToInt32(), size);
+                using MemoryBlock mirror = backing.CreateMirror();
+
+                mirror.Write(0, 0x1234abcd);
+                Assert.AreEqual(0x1234abcd, backing.Read<int>(0));
+            }
+            finally
+            {
+                if (File.Exists(path))
+                {
+                    File.Delete(path);
+                }
+            }
+        }
+
+        [Test]
         [Platform(Include = "Linux,MacOsX")]
         public void ImportedFileBackingRejectsInvalidArguments()
         {
