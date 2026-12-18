@@ -19,18 +19,19 @@ namespace Ryujinx.Cpu.Jit.HostTracked
         private readonly Action<ulong, IntPtr, ulong> _updatePtCallback;
         private readonly bool _useProtectionMirrors;
 
-        public AddressSpacePartitioned(MemoryTracking tracking, MemoryBlock backingMemory, NativePageTable nativePageTable, bool useProtectionMirrors, MemoryBlock donorMemory = null)
+        public AddressSpacePartitioned(MemoryTracking tracking, MemoryBlock backingMemory, NativePageTable nativePageTable, bool useProtectionMirrors)
         {
             _backingMemory = backingMemory;
             _partitions = new();
-            if (donorMemory != null)
-            {
-                _sharedPrivateMemoryAllocator = new PrivateMemoryAllocator(1UL << 32, MemoryAllocationFlags.Mirrorable);
-                _sharedPrivateMemoryAllocator.AddExternalMemoryBlock(donorMemory);
-            }
+            _sharedPrivateMemoryAllocator = new PrivateMemoryAllocator(1UL << 32, MemoryAllocationFlags.Mirrorable);
             _asAllocator = new(tracking, nativePageTable.Read, _partitions);
             _updatePtCallback = nativePageTable.Update;
             _useProtectionMirrors = useProtectionMirrors;
+        }
+
+        public void AddDonorMemoryBlock(MemoryBlock donorMemory)
+        {
+            _sharedPrivateMemoryAllocator.AddExternalMemoryBlock(donorMemory);
         }
 
         public void Map(ulong va, ulong pa, ulong size)
@@ -400,7 +401,7 @@ namespace Ryujinx.Cpu.Jit.HostTracked
                 }
 
                 _partitions.Clear();
-                _sharedPrivateMemoryAllocator?.Dispose();
+                _sharedPrivateMemoryAllocator.Dispose();
                 _asAllocator.Dispose();
             }
         }
