@@ -140,6 +140,7 @@ namespace Ryujinx.Cpu.Jit.HostTracked
             public void Map(AddressSpacePartitionMultiAllocation baseBlock, ulong baseAddress, PrivateMemoryAllocation newAllocation)
             {
                 baseBlock.MapView(newAllocation.Memory, newAllocation.Offset, Address - baseAddress, Size);
+                newAllocation.MarkMapped();
                 PrivateAllocation = newAllocation;
             }
 
