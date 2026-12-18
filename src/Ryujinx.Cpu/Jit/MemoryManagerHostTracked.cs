@@ -54,7 +54,7 @@ namespace Ryujinx.Cpu.Jit
         /// <param name="addressSpaceSize">Size of the address space</param>
         /// <param name="unsafeMode">True if unmanaged access should not be masked (unsafe), false otherwise.</param>
         /// <param name="invalidAccessHandler">Optional function to handle invalid memory accesses</param>
-        public MemoryManagerHostTracked(MemoryBlock backingMemory, ulong addressSpaceSize, bool unsafeMode, InvalidAccessHandler invalidAccessHandler)
+        public MemoryManagerHostTracked(MemoryBlock backingMemory, ulong addressSpaceSize, bool unsafeMode, InvalidAccessHandler invalidAccessHandler, bool enableDonorPool = false)
         {
             bool useProtectionMirrors = MemoryBlock.GetPageSize() > PageSize;
 
@@ -86,7 +86,7 @@ namespace Ryujinx.Cpu.Jit
 
             _pages = new ManagedPageFlags(asBits);
             _nativePageTable = new(asSize);
-            _addressSpace = new(Tracking, backingMemory, _nativePageTable, useProtectionMirrors);
+            _addressSpace = new(Tracking, backingMemory, _nativePageTable, useProtectionMirrors, enableDonorPool);
         }
 
         public override ReadOnlySequence<byte> GetReadOnlySequence(ulong va, int size, bool tracked = false)
