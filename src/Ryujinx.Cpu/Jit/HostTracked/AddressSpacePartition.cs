@@ -194,8 +194,6 @@ namespace Ryujinx.Cpu.Jit.HostTracked
 
         private readonly MemoryBlock _backingMemory;
         private readonly AddressSpacePartitionMultiAllocation _baseMemory;
-        private const ulong DefaultBlockAlignment = 1UL << 32;
-
         private readonly PrivateMemoryAllocator _privateMemoryAllocator;
         private readonly bool _ownsPrivateMemoryAllocator;
 
@@ -220,7 +218,7 @@ namespace Ryujinx.Cpu.Jit.HostTracked
 
         public AddressSpacePartition(AddressSpacePartitionAllocation baseMemory, MemoryBlock backingMemory, ulong address, ulong size, PrivateMemoryAllocator sharedPrivateMemoryAllocator = null)
         {
-            _privateMemoryAllocator = sharedPrivateMemoryAllocator ?? new PrivateMemoryAllocator(DefaultBlockAlignment, MemoryAllocationFlags.Mirrorable);
+            _privateMemoryAllocator = sharedPrivateMemoryAllocator ?? new PrivateMemoryAllocator((ulong)DefaultBlockAlignment, MemoryAllocationFlags.Mirrorable);
             _ownsPrivateMemoryAllocator = sharedPrivateMemoryAllocator == null;
             _mappingTree = new AddressIntrusiveRedBlackTree<Mapping>();
             _privateTree = new AddressIntrusiveRedBlackTree<PrivateMapping>();
