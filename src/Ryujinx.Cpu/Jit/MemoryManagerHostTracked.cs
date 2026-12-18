@@ -181,7 +181,7 @@ namespace Ryujinx.Cpu.Jit
             catch
             {
                 lease.Dispose();
-                throw;
+                return false;
             }
         }
 
