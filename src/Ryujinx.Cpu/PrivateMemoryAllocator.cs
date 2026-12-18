@@ -16,6 +16,7 @@ namespace Ryujinx.Cpu
             public ulong Size { get; }
             public bool KeepAlive { get; }
             private readonly bool _ownsMemory;
+            private bool _enabled = true;
 
             private readonly struct Range : IComparable<Range>
             {
@@ -50,6 +51,11 @@ namespace Ryujinx.Cpu
 
             public ulong Allocate(ulong size, ulong alignment)
             {
+                if (!_enabled)
+                {
+                    return InvalidOffset;
+                }
+
                 for (int i = 0; i < _freeRanges.Count; i++)
                 {
                     var range = _freeRanges[i];
@@ -84,6 +90,11 @@ namespace Ryujinx.Cpu
             public void Free(ulong offset, ulong size)
             {
                 InsertFreeRangeComingled(offset, size);
+            }
+
+            public void Disable()
+            {
+                _enabled = false;
             }
 
             private void InsertFreeRange(ulong offset, ulong size)
@@ -166,6 +177,17 @@ namespace Ryujinx.Cpu
             return new PrivateMemoryAllocation(this, allocation.Block, allocation.Offset, allocation.Size);
         }
 
+        public void DisableExternalMemoryBlocks()
+        {
+            foreach (Block block in Blocks)
+            {
+                if (block.KeepAlive)
+                {
+                    block.Disable();
+                }
+            }
+        }
+
         public void AddExternalMemoryBlock(MemoryBlock memory)
         {
             ArgumentNullException.ThrowIfNull(memory);
@@ -202,6 +224,7 @@ namespace Ryujinx.Cpu
             }
         }
 
+        protected IReadOnlyList<T> Blocks => _blocks;
         private readonly List<T> _blocks;
 
         private readonly ulong _blockAlignment;
