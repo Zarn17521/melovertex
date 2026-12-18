@@ -63,7 +63,8 @@ private struct ZNDonorBootstrap {
 private func znCopyDonorBootstrap() -> ZNDonorBootstrap? {
     typealias BootstrapFunction = @convention(c) () -> Unmanaged<CFDictionary>?
 
-    guard let symbol = dlsym(RTLD_DEFAULT, "ZNLiveProcessCopyDonorBootstrap") else {
+    let defaultHandle = UnsafeMutableRawPointer(bitPattern: UInt.max - 1)
+    guard let symbol = dlsym(defaultHandle, "ZNLiveProcessCopyDonorBootstrap") else {
         return nil
     }
 
