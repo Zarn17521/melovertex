@@ -22,7 +22,8 @@ namespace Ryujinx.Cpu.Jit
         private readonly bool _unsafeMode;
 
         private readonly MemoryBlock _backingMemory;
-        private readonly MemoryBlock _donorMemory;
+        private DonorMemoryLease _donorLease;
+        private bool _donorAcquireAttempted;
 
         public int AddressSpaceBits { get; }
 
@@ -51,14 +52,13 @@ namespace Ryujinx.Cpu.Jit
         /// <param name="addressSpaceSize">Size of the address space</param>
         /// <param name="unsafeMode">True if unmanaged access should not be masked (unsafe), false otherwise.</param>
         /// <param name="invalidAccessHandler">Optional function to handle invalid memory accesses</param>
-        public MemoryManagerHostTracked(MemoryBlock backingMemory, ulong addressSpaceSize, bool unsafeMode, InvalidAccessHandler invalidAccessHandler, MemoryBlock donorMemory = null)
+        public MemoryManagerHostTracked(MemoryBlock backingMemory, ulong addressSpaceSize, bool unsafeMode, InvalidAccessHandler invalidAccessHandler)
         {
             bool useProtectionMirrors = MemoryBlock.GetPageSize() > PageSize;
 
             Tracking = new MemoryTracking(this, PageSize, invalidAccessHandler, useProtectionMirrors);
 
             _backingMemory = backingMemory;
-            _donorMemory = donorMemory;
             _invalidAccessHandler = invalidAccessHandler;
             _unsafeMode = unsafeMode;
             AddressSpaceSize = addressSpaceSize;
@@ -84,7 +84,7 @@ namespace Ryujinx.Cpu.Jit
 
             _pages = new ManagedPageFlags(asBits);
             _nativePageTable = new(asSize);
-            _addressSpace = new(Tracking, backingMemory, _nativePageTable, useProtectionMirrors, donorMemory);
+            _addressSpace = new(Tracking, backingMemory, _nativePageTable, useProtectionMirrors);
         }
 
         public override ReadOnlySequence<byte> GetReadOnlySequence(ulong va, int size, bool tracked = false)
@@ -152,6 +152,39 @@ namespace Ryujinx.Cpu.Jit
         }
 
         /// <inheritdoc/>
+        public bool TryAttachDonorMemory()
+        {
+            if (_donorLease != null)
+            {
+                return true;
+            }
+
+            if (_donorAcquireAttempted)
+            {
+                return false;
+            }
+
+            _donorAcquireAttempted = true;
+            DonorMemoryLease lease = DonorMemoryLease.TryAcquire();
+
+            if (lease == null)
+            {
+                return false;
+            }
+
+            try
+            {
+                _addressSpace.AddDonorMemoryBlock(lease.Memory);
+                _donorLease = lease;
+                return true;
+            }
+            catch
+            {
+                lease.Dispose();
+                throw;
+            }
+        }
+
         public void Map(ulong va, ulong pa, ulong size, MemoryMapFlags flags)
         {
             AssertValidAddressAndSize(va, size);
@@ -602,7 +635,7 @@ namespace Ryujinx.Cpu.Jit
         {
             _addressSpace.Dispose();
             _nativePageTable.Dispose();
-            _donorMemory?.Dispose();
+            _donorLease?.Dispose();
         }
 
         protected override Memory<byte> GetPhysicalAddressMemory(nuint pa, int size)
