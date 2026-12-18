@@ -195,6 +195,7 @@ namespace Ryujinx.Cpu.Jit.HostTracked
         private readonly MemoryBlock _backingMemory;
         private readonly AddressSpacePartitionMultiAllocation _baseMemory;
         private readonly PrivateMemoryAllocator _privateMemoryAllocator;
+        private readonly bool _ownsPrivateMemoryAllocator;
 
         private readonly AddressIntrusiveRedBlackTree<Mapping> _mappingTree;
         private readonly AddressIntrusiveRedBlackTree<PrivateMapping> _privateTree;
@@ -215,9 +216,10 @@ namespace Ryujinx.Cpu.Jit.HostTracked
         public ulong Size { get; }
         public ulong EndAddress => Address + Size;
 
-        public AddressSpacePartition(AddressSpacePartitionAllocation baseMemory, MemoryBlock backingMemory, ulong address, ulong size)
+        public AddressSpacePartition(AddressSpacePartitionAllocation baseMemory, MemoryBlock backingMemory, ulong address, ulong size, PrivateMemoryAllocator sharedPrivateMemoryAllocator = null)
         {
-            _privateMemoryAllocator = new PrivateMemoryAllocator(DefaultBlockAlignment, MemoryAllocationFlags.Mirrorable);
+            _privateMemoryAllocator = sharedPrivateMemoryAllocator ?? new PrivateMemoryAllocator(DefaultBlockAlignment, MemoryAllocationFlags.Mirrorable);
+            _ownsPrivateMemoryAllocator = sharedPrivateMemoryAllocator == null;
             _mappingTree = new AddressIntrusiveRedBlackTree<Mapping>();
             _privateTree = new AddressIntrusiveRedBlackTree<PrivateMapping>();
             _treeLock = new ReaderWriterLockSlim();
@@ -701,7 +703,11 @@ namespace Ryujinx.Cpu.Jit.HostTracked
         {
             GC.SuppressFinalize(this);
 
-            _privateMemoryAllocator.Dispose();
+            if (_ownsPrivateMemoryAllocator)
+            {
+                _privateMemoryAllocator.Dispose();
+            }
+
             _baseMemory.Dispose();
         }
     }
