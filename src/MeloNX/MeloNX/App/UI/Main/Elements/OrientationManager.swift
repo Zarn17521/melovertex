@@ -52,7 +52,9 @@ enum OrientationManager {
 
     private static func requestRotation() {
         UIViewController.attemptRotationToDeviceOrientation()
-        AppDelegate.window?.rootViewController?.setNeedsUpdateOfSupportedInterfaceOrientations()
+        if #available(iOS 16.0, *) {
+            AppDelegate.window?.rootViewController?.setNeedsUpdateOfSupportedInterfaceOrientations()
+        }
     }
 
     private static func mask(for orientation: UIInterfaceOrientation) -> UIInterfaceOrientationMask {
