@@ -52,6 +52,9 @@ jobs:
       - name: Install .NET iOS workload
         if: runner.os == 'macOS'
         run: dotnet workload install ios
+      - name: Resolve MeloNX Swift packages
+        if: runner.os == 'macOS'
+        run: xcodebuild -resolvePackageDependencies -project src/MeloNX/MeloNX.xcodeproj
       - name: Build MeloNX iOS app and NativeAOT dylib
         if: runner.os == 'macOS'
         run: xcodebuild -project src/MeloNX/MeloNX.xcodeproj -target MeloNX -sdk iphoneos -configuration Debug CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build
