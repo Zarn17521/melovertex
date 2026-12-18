@@ -142,6 +142,7 @@ namespace Ryujinx.Memory
         }
 
         private static ConcurrentDictionary<IntPtr, ulong> _sharedMemorySizes = new ConcurrentDictionary<nint, ulong>();
+        private static readonly ConcurrentDictionary<IntPtr, ulong> _fileBackedSharedMemorySizes = new();
 
         public unsafe static IntPtr CreateSharedMemory(ulong size, bool reserve)
         {
@@ -200,6 +201,64 @@ namespace Ryujinx.Memory
             return fd;
         }
 
+        /// <summary>
+        /// Creates an importable shared-memory handle from an already validated file descriptor.
+        /// The caller retains ownership of the supplied descriptor.
+        /// </summary>
+        public static IntPtr CreateFileBackedSharedMemory(int fd, ulong size)
+        {
+            if (fd < 0 || size == 0)
+            {
+                throw new ArgumentOutOfRangeException(fd < 0 ? nameof(fd) : nameof(size));
+            }
+
+            if (OperatingSystem.IsIOS())
+            {
+                IntPtr mapping = Mmap(IntPtr.Zero, size, MmapProts.PROT_READ | MmapProts.PROT_WRITE,
+                    MmapFlags.MAP_SHARED, fd, 0);
+
+                if (mapping == MAP_FAILED)
+                {
+                    throw new SystemException(Marshal.GetLastPInvokeErrorMessage());
+                }
+
+                if (!_fileBackedSharedMemorySizes.TryAdd(mapping, size))
+                {
+                    munmap(mapping, size);
+                    throw new InvalidOperationException("Duplicate file-backed mapping address.");
+                }
+
+                // On iOS the mapping address is also the source address used by vm_remap.
+                return mapping;
+            }
+
+            int duplicate = dup(fd);
+            if (duplicate < 0)
+            {
+                throw new SystemException(Marshal.GetLastPInvokeErrorMessage());
+            }
+
+            return (IntPtr)duplicate;
+        }
+
+        public static void DestroyFileBackedSharedMemory(IntPtr handle)
+        {
+            if (OperatingSystem.IsIOS())
+            {
+                if (_fileBackedSharedMemorySizes.TryRemove(handle, out ulong size))
+                {
+                    if (munmap(handle, size) != 0)
+                    {
+                        throw new SystemException(Marshal.GetLastPInvokeErrorMessage());
+                    }
+                }
+            }
+            else if (handle != IntPtr.Zero && close(handle.ToInt32()) != 0)
+            {
+                throw new SystemException(Marshal.GetLastPInvokeErrorMessage());
+            }
+        }
+
         public static void DestroySharedMemory(IntPtr handle)
         {
             if (OperatingSystem.IsIOS())
@@ -227,7 +286,12 @@ namespace Ryujinx.Memory
             }
             else
             {
-                return Mmap(IntPtr.Zero, size, MmapProts.PROT_READ | MmapProts.PROT_WRITE, MmapFlags.MAP_SHARED, handle.ToInt32(), 0);
+                IntPtr mapping = Mmap(IntPtr.Zero, size, MmapProts.PROT_READ | MmapProts.PROT_WRITE, MmapFlags.MAP_SHARED, handle.ToInt32(), 0);
+                if (mapping == MAP_FAILED)
+                {
+                    throw new SystemException(Marshal.GetLastPInvokeErrorMessage());
+                }
+                return mapping;
             }
         }
 
@@ -247,13 +311,21 @@ namespace Ryujinx.Memory
             }
             else
             {
-                Mmap(location, size, MmapProts.PROT_READ | MmapProts.PROT_WRITE, MmapFlags.MAP_FIXED | MmapFlags.MAP_SHARED, sharedMemory.ToInt32(), (long)srcOffset);
+                IntPtr mapping = Mmap(location, size, MmapProts.PROT_READ | MmapProts.PROT_WRITE, MmapFlags.MAP_FIXED | MmapFlags.MAP_SHARED, sharedMemory.ToInt32(), (long)srcOffset);
+                if (mapping == MAP_FAILED || mapping != location)
+                {
+                    throw new SystemException(Marshal.GetLastPInvokeErrorMessage());
+                }
             }
         }
 
         public static void UnmapView(IntPtr location, ulong size)
         {
-            Mmap(location, size, MmapProts.PROT_NONE, MmapFlags.MAP_FIXED | MmapFlags.MAP_PRIVATE | MmapFlags.MAP_ANONYMOUS | MmapFlags.MAP_NORESERVE, -1, 0);
+            IntPtr mapping = Mmap(location, size, MmapProts.PROT_NONE, MmapFlags.MAP_FIXED | MmapFlags.MAP_PRIVATE | MmapFlags.MAP_ANONYMOUS | MmapFlags.MAP_NORESERVE, -1, 0);
+            if (mapping == MAP_FAILED || mapping != location)
+            {
+                throw new SystemException(Marshal.GetLastPInvokeErrorMessage());
+            }
         }
     }
 }

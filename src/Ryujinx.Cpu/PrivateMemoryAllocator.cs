@@ -10,10 +10,15 @@ namespace Ryujinx.Cpu
     {
         public const ulong InvalidOffset = ulong.MaxValue;
 
+        public bool ExternalMappingEstablished { get; private set; }
+
         public class Block : IComparable<Block>
         {
             public MemoryBlock Memory { get; private set; }
             public ulong Size { get; }
+            public bool KeepAlive { get; }
+            private readonly bool _ownsMemory;
+            private bool _enabled = true;
 
             private readonly struct Range : IComparable<Range>
             {
@@ -34,10 +39,12 @@ namespace Ryujinx.Cpu
 
             private readonly List<Range> _freeRanges;
 
-            public Block(MemoryBlock memory, ulong size)
+            public Block(MemoryBlock memory, ulong size, bool ownsMemory = true, bool keepAlive = false)
             {
                 Memory = memory;
                 Size = size;
+                _ownsMemory = ownsMemory;
+                KeepAlive = keepAlive;
                 _freeRanges = new List<Range>
                 {
                     new Range(0, size),
@@ -46,6 +53,11 @@ namespace Ryujinx.Cpu
 
             public ulong Allocate(ulong size, ulong alignment)
             {
+                if (!_enabled)
+                {
+                    return InvalidOffset;
+                }
+
                 for (int i = 0; i < _freeRanges.Count; i++)
                 {
                     var range = _freeRanges[i];
@@ -80,6 +92,11 @@ namespace Ryujinx.Cpu
             public void Free(ulong offset, ulong size)
             {
                 InsertFreeRangeComingled(offset, size);
+            }
+
+            public void Disable()
+            {
+                _enabled = false;
             }
 
             private void InsertFreeRange(ulong offset, ulong size)
@@ -134,12 +151,20 @@ namespace Ryujinx.Cpu
 
             public int CompareTo(Block other)
             {
+                if (KeepAlive != other.KeepAlive)
+                {
+                    return KeepAlive ? -1 : 1;
+                }
+
                 return Size.CompareTo(other.Size);
             }
 
             public virtual void Destroy()
             {
-                Memory.Dispose();
+                if (_ownsMemory)
+                {
+                    Memory.Dispose();
+                }
             }
         }
 
@@ -152,6 +177,37 @@ namespace Ryujinx.Cpu
             var allocation = Allocate(size, alignment, CreateBlock);
 
             return new PrivateMemoryAllocation(this, allocation.Block, allocation.Offset, allocation.Size);
+        }
+
+        public void MarkMapped(Block block)
+        {
+            if (block?.KeepAlive == true)
+            {
+                ExternalMappingEstablished = true;
+            }
+        }
+
+        public void DisableExternalMemoryBlocks()
+        {
+            foreach (Block block in Blocks)
+            {
+                if (block.KeepAlive)
+                {
+                    block.Disable();
+                }
+            }
+        }
+
+        public void AddExternalMemoryBlock(MemoryBlock memory)
+        {
+            ArgumentNullException.ThrowIfNull(memory);
+
+            if (memory.Size == 0)
+            {
+                throw new ArgumentOutOfRangeException(nameof(memory), "External memory block must not be empty.");
+            }
+
+            InsertBlock(new Block(memory, memory.Size, ownsMemory: false, keepAlive: true));
         }
 
         private Block CreateBlock(MemoryBlock memory, ulong size)
@@ -178,6 +234,7 @@ namespace Ryujinx.Cpu
             }
         }
 
+        protected IReadOnlyList<T> Blocks => _blocks;
         private readonly List<T> _blocks;
 
         private readonly ulong _blockAlignment;
@@ -229,7 +286,7 @@ namespace Ryujinx.Cpu
         {
             block.Free(offset, size);
 
-            if (block.IsTotallyFree())
+            if (block.IsTotallyFree() && !block.KeepAlive)
             {
                 for (int i = 0; i < _blocks.Count; i++)
                 {
@@ -244,7 +301,7 @@ namespace Ryujinx.Cpu
             }
         }
 
-        private void InsertBlock(T block)
+        protected void InsertBlock(T block)
         {
             int index = _blocks.BinarySearch(block);
             if (index < 0)

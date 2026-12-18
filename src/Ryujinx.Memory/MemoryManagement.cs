@@ -139,6 +139,30 @@ namespace Ryujinx.Memory
             }
         }
 
+        /// <summary>
+        /// Imports a validated file descriptor as shared memory. The caller keeps ownership of fd.
+        /// </summary>
+        public static IntPtr CreateFileBackedSharedMemory(int fd, ulong size)
+        {
+            if (OperatingSystem.IsLinux() || OperatingSystem.IsMacOS() || OperatingSystem.IsIOS())
+            {
+                return MemoryManagementUnix.CreateFileBackedSharedMemory(fd, size);
+            }
+
+            throw new PlatformNotSupportedException("File-backed shared memory import is supported only on Unix platforms.");
+        }
+
+        public static void DestroyFileBackedSharedMemory(IntPtr handle)
+        {
+            if (OperatingSystem.IsLinux() || OperatingSystem.IsMacOS() || OperatingSystem.IsIOS())
+            {
+                MemoryManagementUnix.DestroyFileBackedSharedMemory(handle);
+                return;
+            }
+
+            throw new PlatformNotSupportedException("File-backed shared memory import is supported only on Unix platforms.");
+        }
+
         public static IntPtr CreateSharedMemory(ulong size, bool reserve)
         {
             if (OperatingSystem.IsWindows())

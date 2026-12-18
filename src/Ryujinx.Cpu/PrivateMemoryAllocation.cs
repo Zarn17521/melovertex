@@ -9,6 +9,7 @@ namespace Ryujinx.Cpu
         private readonly PrivateMemoryAllocator.Block _block;
 
         public bool IsValid => _owner != null;
+        public bool IsExternal => _block?.KeepAlive ?? false;
         public MemoryBlock Memory => _block?.Memory;
         public ulong Offset { get; }
         public ulong Size { get; }
@@ -23,6 +24,11 @@ namespace Ryujinx.Cpu
             _block = block;
             Offset = offset;
             Size = size;
+        }
+
+        public void MarkMapped()
+        {
+            _owner?.MarkMapped(_block);
         }
 
         public (PrivateMemoryAllocation, PrivateMemoryAllocation) Split(ulong splitOffset)

@@ -1,0 +1,60 @@
+name: RAM Donor file-backed memory import
+
+on:
+  push:
+    branches:
+      - codex/melovertex-ram-donor-adapter-v1
+    paths:
+      - "distribution/ios/**"
+      - "src/MeloNX/MeloNX.xcodeproj/**"
+      - "src/MeloNX/MeloNX/App/Core/Ryujinx/ZNDonorAdapter.swift"
+      - "src/Ryujinx.Cpu/**"
+      - "src/Ryujinx.HLE/**"
+      - "src/Ryujinx.Memory/**"
+      - "src/Ryujinx.Tests.Memory/**"
+      - ".github/workflows/ram-donor-memory-import.yml"
+  pull_request:
+    branches:
+      - XC-ios-ht
+    paths:
+      - "src/MeloNX/MeloNX/App/Core/Ryujinx/ZNDonorAdapter.swift"
+      - "src/Ryujinx.Cpu/**"
+      - "src/Ryujinx.HLE/**"
+      - "src/Ryujinx.Memory/**"
+      - "src/Ryujinx.Tests.Memory/**"
+      - ".github/workflows/ram-donor-memory-import.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: File-backed memory tests (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+      - name: Build CPU memory manager
+        run: dotnet build src/Ryujinx.Cpu/Ryujinx.Cpu.csproj -c Release
+      - name: Build HLE integration
+        run: dotnet build src/Ryujinx.HLE/Ryujinx.HLE.csproj -c Release
+      - name: Run memory tests
+        run: dotnet test src/Ryujinx.Tests.Memory/Ryujinx.Tests.Memory.csproj -c Release
+      - name: Type-check iOS Donor bridge
+        if: runner.os == 'macOS'
+        run: swiftc -typecheck -sdk "$(xcrun --sdk iphoneos --show-sdk-path)" -target arm64-apple-ios18.1 src/MeloNX/MeloNX/App/Core/Ryujinx/ZNDonorAdapter.swift
+      - name: Install .NET iOS workload
+        if: runner.os == 'macOS'
+        run: dotnet workload install ios
+      - name: Resolve MeloNX Swift packages
+        if: runner.os == 'macOS'
+        run: xcodebuild -resolvePackageDependencies -project src/MeloNX/MeloNX.xcodeproj
+      - name: Build MeloNX iOS app and NativeAOT dylib
+        if: runner.os == 'macOS'
+        run: xcodebuild -project src/MeloNX/MeloNX.xcodeproj -target MeloNX -sdk iphoneos -configuration Debug CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build

@@ -1,5 +1,7 @@
 using Ryujinx.Horizon.Common;
 using Ryujinx.Memory;
+using Ryujinx.Cpu.Jit;
+using Ryujinx.HLE.HOS.Kernel.Process;
 using Ryujinx.Memory.Range;
 using System;
 using System.Buffers;
@@ -20,6 +22,14 @@ namespace Ryujinx.HLE.HOS.Kernel.Memory
         }
 
         /// <inheritdoc/>
+        protected override void PrepareHeapExpansion(KProcess process, ulong newHeapSize)
+        {
+            if (process.IsApplication && _cpuMemory is MemoryManagerHostTracked hostTracked)
+            {
+                hostTracked.TryAttachDonorMemory();
+            }
+        }
+
         protected override IEnumerable<HostMemoryRange> GetHostRegions(ulong va, ulong size)
         {
             return _cpuMemory.GetHostRegions(va, size);

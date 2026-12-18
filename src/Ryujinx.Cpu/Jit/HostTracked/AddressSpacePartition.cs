@@ -140,6 +140,7 @@ namespace Ryujinx.Cpu.Jit.HostTracked
             public void Map(AddressSpacePartitionMultiAllocation baseBlock, ulong baseAddress, PrivateMemoryAllocation newAllocation)
             {
                 baseBlock.MapView(newAllocation.Memory, newAllocation.Offset, Address - baseAddress, Size);
+                newAllocation.MarkMapped();
                 PrivateAllocation = newAllocation;
             }
 
@@ -195,6 +196,7 @@ namespace Ryujinx.Cpu.Jit.HostTracked
         private readonly MemoryBlock _backingMemory;
         private readonly AddressSpacePartitionMultiAllocation _baseMemory;
         private readonly PrivateMemoryAllocator _privateMemoryAllocator;
+        private readonly bool _ownsPrivateMemoryAllocator;
 
         private readonly AddressIntrusiveRedBlackTree<Mapping> _mappingTree;
         private readonly AddressIntrusiveRedBlackTree<PrivateMapping> _privateTree;
@@ -215,9 +217,10 @@ namespace Ryujinx.Cpu.Jit.HostTracked
         public ulong Size { get; }
         public ulong EndAddress => Address + Size;
 
-        public AddressSpacePartition(AddressSpacePartitionAllocation baseMemory, MemoryBlock backingMemory, ulong address, ulong size)
+        public AddressSpacePartition(AddressSpacePartitionAllocation baseMemory, MemoryBlock backingMemory, ulong address, ulong size, PrivateMemoryAllocator sharedPrivateMemoryAllocator = null)
         {
-            _privateMemoryAllocator = new PrivateMemoryAllocator(DefaultBlockAlignment, MemoryAllocationFlags.Mirrorable);
+            _privateMemoryAllocator = sharedPrivateMemoryAllocator ?? new PrivateMemoryAllocator((ulong)DefaultBlockAlignment, MemoryAllocationFlags.Mirrorable);
+            _ownsPrivateMemoryAllocator = sharedPrivateMemoryAllocator == null;
             _mappingTree = new AddressIntrusiveRedBlackTree<Mapping>();
             _privateTree = new AddressIntrusiveRedBlackTree<PrivateMapping>();
             _treeLock = new ReaderWriterLockSlim();
@@ -530,7 +533,29 @@ namespace Ryujinx.Cpu.Jit.HostTracked
                         map = newMap;
                     }
 
-                    map.Map(_baseMemory, Address, _privateMemoryAllocator.Allocate(map.Size, _hostPageSize));
+                    PrivateMemoryAllocation allocation = _privateMemoryAllocator.Allocate(map.Size, _hostPageSize);
+
+                    try
+                    {
+                        map.Map(_baseMemory, Address, allocation);
+                    }
+                    catch (Exception) when (allocation.IsExternal)
+                    {
+                        try
+                        {
+                            _baseMemory.UnmapView(allocation.Memory, map.Address - Address, map.Size);
+                        }
+                        catch
+                        {
+                            // Keep the donor allocation alive if the partially installed view cannot be removed.
+                            _privateMemoryAllocator.DisableExternalMemoryBlocks();
+                            throw;
+                        }
+
+                        allocation.Dispose();
+                        _privateMemoryAllocator.DisableExternalMemoryBlocks();
+                        map.Map(_baseMemory, Address, _privateMemoryAllocator.Allocate(map.Size, _hostPageSize));
+                    }
                 }
 
                 if (map.EndAddress >= endAddressAligned)
@@ -701,7 +726,11 @@ namespace Ryujinx.Cpu.Jit.HostTracked
         {
             GC.SuppressFinalize(this);
 
-            _privateMemoryAllocator.Dispose();
+            if (_ownsPrivateMemoryAllocator)
+            {
+                _privateMemoryAllocator.Dispose();
+            }
+
             _baseMemory.Dispose();
         }
     }

@@ -15,16 +15,36 @@ namespace Ryujinx.Cpu.Jit.HostTracked
         private readonly MemoryBlock _backingMemory;
         private readonly List<AddressSpacePartition> _partitions;
         private readonly AddressSpacePartitionAllocator _asAllocator;
+        private readonly PrivateMemoryAllocator _sharedPrivateMemoryAllocator;
         private readonly Action<ulong, IntPtr, ulong> _updatePtCallback;
         private readonly bool _useProtectionMirrors;
 
-        public AddressSpacePartitioned(MemoryTracking tracking, MemoryBlock backingMemory, NativePageTable nativePageTable, bool useProtectionMirrors)
+        public AddressSpacePartitioned(MemoryTracking tracking, MemoryBlock backingMemory, NativePageTable nativePageTable, bool useProtectionMirrors, bool enableDonorPool = false)
         {
             _backingMemory = backingMemory;
             _partitions = new();
+            if (enableDonorPool)
+            {
+                _sharedPrivateMemoryAllocator = new PrivateMemoryAllocator(1UL << 20, MemoryAllocationFlags.Mirrorable);
+            }
             _asAllocator = new(tracking, nativePageTable.Read, _partitions);
             _updatePtCallback = nativePageTable.Update;
             _useProtectionMirrors = useProtectionMirrors;
+        }
+
+        public bool HasDonorMapping => _sharedPrivateMemoryAllocator?.ExternalMappingEstablished == true;
+
+        public void AddDonorMemoryBlock(MemoryBlock donorMemory)
+        {
+            if (_sharedPrivateMemoryAllocator == null)
+            {
+                throw new InvalidOperationException("Donor pool was not enabled for this HostTracked process.");
+            }
+
+            lock (_partitions)
+            {
+                _sharedPrivateMemoryAllocator.AddExternalMemoryBlock(donorMemory);
+            }
         }
 
         public void Map(ulong va, ulong pa, ulong size)
@@ -376,7 +396,7 @@ namespace Ryujinx.Cpu.Jit.HostTracked
 
         private AddressSpacePartition CreateAsPartition(ulong va, ulong size)
         {
-            return new(CreateAsPartitionAllocation(va, size), _backingMemory, va, size);
+            return new(CreateAsPartitionAllocation(va, size), _backingMemory, va, size, _sharedPrivateMemoryAllocator);
         }
 
         public AddressSpacePartitionAllocation CreateAsPartitionAllocation(ulong va, ulong size)
@@ -394,6 +414,7 @@ namespace Ryujinx.Cpu.Jit.HostTracked
                 }
 
                 _partitions.Clear();
+                _sharedPrivateMemoryAllocator?.Dispose();
                 _asAllocator.Dispose();
             }
         }

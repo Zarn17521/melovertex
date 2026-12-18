@@ -737,6 +737,10 @@ namespace Ryujinx.HLE.HOS.Kernel.Memory
             }
         }
 
+        protected virtual void PrepareHeapExpansion(KProcess process, ulong newHeapSize)
+        {
+        }
+
         public Result SetHeapSize(ulong size, out ulong address)
         {
             address = 0;
@@ -798,6 +802,11 @@ namespace Ryujinx.HLE.HOS.Kernel.Memory
                         CleanUpForError();
 
                         return KernelResult.InvalidMemState;
+                    }
+
+                    if (sizeDelta != 0)
+                    {
+                        PrepareHeapExpansion(currentProcess, size);
                     }
 
                     result = MapPages(_currentHeapAddr, pageList, KMemoryPermission.ReadAndWrite, MemoryMapFlags.Private, true, (byte)_heapFillValue);
