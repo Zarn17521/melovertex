@@ -31,7 +31,10 @@ namespace Ryujinx.Cpu.Jit.HostTracked
 
         public void AddDonorMemoryBlock(MemoryBlock donorMemory)
         {
-            _sharedPrivateMemoryAllocator.AddExternalMemoryBlock(donorMemory);
+            lock (_partitions)
+            {
+                _sharedPrivateMemoryAllocator.AddExternalMemoryBlock(donorMemory);
+            }
         }
 
         public void Map(ulong va, ulong pa, ulong size)
