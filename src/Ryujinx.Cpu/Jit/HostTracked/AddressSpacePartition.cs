@@ -532,7 +532,27 @@ namespace Ryujinx.Cpu.Jit.HostTracked
                         map = newMap;
                     }
 
-                    map.Map(_baseMemory, Address, _privateMemoryAllocator.Allocate(map.Size, _hostPageSize));
+                    PrivateMemoryAllocation allocation = _privateMemoryAllocator.Allocate(map.Size, _hostPageSize);
+
+                    try
+                    {
+                        map.Map(_baseMemory, Address, allocation);
+                    }
+                    catch (Exception) when (allocation.IsExternal)
+                    {
+                        try
+                        {
+                            _baseMemory.UnmapView(allocation.Memory, map.Address - Address, map.Size);
+                        }
+                        catch
+                        {
+                            // The failed view may not have been installed; continue with local backing.
+                        }
+
+                        allocation.Dispose();
+                        _privateMemoryAllocator.DisableExternalMemoryBlocks();
+                        map.Map(_baseMemory, Address, _privateMemoryAllocator.Allocate(map.Size, _hostPageSize));
+                    }
                 }
 
                 if (map.EndAddress >= endAddressAligned)
