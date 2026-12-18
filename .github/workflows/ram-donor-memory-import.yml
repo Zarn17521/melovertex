@@ -5,6 +5,7 @@ on:
     branches:
       - codex/melovertex-ram-donor-adapter-v1
     paths:
+      - "src/MeloNX/MeloNX/App/Core/Ryujinx/ZNDonorAdapter.swift"
       - "src/Ryujinx.Cpu/**"
       - "src/Ryujinx.Memory/**"
       - "src/Ryujinx.Tests.Memory/**"
@@ -35,5 +36,10 @@ jobs:
           global-json-file: global.json
       - name: Build CPU memory manager
         run: dotnet build src/Ryujinx.Cpu/Ryujinx.Cpu.csproj -c Release
+      - name: Build HLE integration
+        run: dotnet build src/Ryujinx.HLE/Ryujinx.HLE.csproj -c Release
       - name: Run memory tests
         run: dotnet test src/Ryujinx.Tests.Memory/Ryujinx.Tests.Memory.csproj -c Release
+      - name: Type-check iOS Donor bridge
+        if: runner.os == 'macOS'
+        run: swiftc -typecheck -sdk "$(xcrun --sdk iphoneos --show-sdk-path)" -target arm64-apple-ios18.1 src/MeloNX/MeloNX/App/Core/Ryujinx/ZNDonorAdapter.swift
