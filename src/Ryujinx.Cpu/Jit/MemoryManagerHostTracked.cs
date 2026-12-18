@@ -24,6 +24,8 @@ namespace Ryujinx.Cpu.Jit
         private readonly MemoryBlock _backingMemory;
         private DonorMemoryLease _donorLease;
         private bool _donorAcquireAttempted;
+        private bool _donorMapAcknowledged;
+        private readonly object _donorLock = new();
 
         public int AddressSpaceBits { get; }
 
@@ -154,34 +156,49 @@ namespace Ryujinx.Cpu.Jit
         /// <inheritdoc/>
         public bool TryAttachDonorMemory()
         {
-            if (_donorLease != null)
+            lock (_donorLock)
             {
-                return true;
-            }
+                if (_donorLease != null)
+                {
+                    return true;
+                }
 
-            if (_donorAcquireAttempted)
-            {
-                return false;
-            }
+                if (_donorAcquireAttempted)
+                {
+                    return false;
+                }
 
-            _donorAcquireAttempted = true;
-            DonorMemoryLease lease = DonorMemoryLease.TryAcquire();
+                _donorAcquireAttempted = true;
+                DonorMemoryLease lease = DonorMemoryLease.TryAcquire();
 
-            if (lease == null)
-            {
-                return false;
-            }
+                if (lease == null)
+                {
+                    return false;
+                }
 
-            try
-            {
-                _addressSpace.AddDonorMemoryBlock(lease.Memory);
-                _donorLease = lease;
-                return true;
+                try
+                {
+                    _addressSpace.AddDonorMemoryBlock(lease.Memory);
+                    _donorLease = lease;
+                    return true;
+                }
+                catch
+                {
+                    lease.Dispose();
+                    return false;
+                }
             }
-            catch
+        }
+
+        private void ConfirmDonorMapping()
+        {
+            lock (_donorLock)
             {
-                lease.Dispose();
-                return false;
+                if (_donorLease != null && !_donorMapAcknowledged)
+                {
+                    _donorMapAcknowledged = true;
+                    _donorLease.ConfirmMapped();
+                }
             }
         }
 
@@ -198,6 +215,7 @@ namespace Ryujinx.Cpu.Jit
             _nativePageTable.Map(va, pa, size, _addressSpace, _backingMemory, flags.HasFlag(MemoryMapFlags.Private));
 
             Tracking.Map(va, size);
+            ConfirmDonorMapping();
         }
 
         /// <inheritdoc/>
