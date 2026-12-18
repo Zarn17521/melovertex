@@ -804,7 +804,10 @@ namespace Ryujinx.HLE.HOS.Kernel.Memory
                         return KernelResult.InvalidMemState;
                     }
 
-                    PrepareHeapExpansion(currentProcess, size);
+                    if (sizeDelta != 0)
+                    {
+                        PrepareHeapExpansion(currentProcess, size);
+                    }
 
                     result = MapPages(_currentHeapAddr, pageList, KMemoryPermission.ReadAndWrite, MemoryMapFlags.Private, true, (byte)_heapFillValue);
 
