@@ -59,7 +59,7 @@ namespace Ryujinx.Memory
                 }
 
                 memory?.Dispose();
-                Native.ZNDonorReleaseRegion();
+                TryReleaseNative();
 
                 return null;
             }
@@ -78,8 +78,26 @@ namespace Ryujinx.Memory
                 return;
             }
 
-            Memory.Dispose();
-            Native.ZNDonorReleaseRegion();
+            try
+            {
+                Memory.Dispose();
+            }
+            finally
+            {
+                TryReleaseNative();
+            }
+        }
+
+        private static void TryReleaseNative()
+        {
+            try
+            {
+                Native.ZNDonorReleaseRegion();
+            }
+            catch
+            {
+                // Standalone MeloNX has no Strata bootstrap symbol; provider cleanup is connection-scoped.
+            }
         }
 
         private static partial class Native
