@@ -1,0 +1,36 @@
+name: RAM Donor file-backed memory import
+
+on:
+  push:
+    branches:
+      - codex/melovertex-ram-donor-adapter-v1
+    paths:
+      - "src/Ryujinx.Memory/**"
+      - "src/Ryujinx.Tests.Memory/**"
+      - ".github/workflows/ram-donor-memory-import.yml"
+  pull_request:
+    branches:
+      - XC-ios-ht
+    paths:
+      - "src/Ryujinx.Memory/**"
+      - "src/Ryujinx.Tests.Memory/**"
+      - ".github/workflows/ram-donor-memory-import.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: File-backed memory tests (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+      - name: Run memory tests
+        run: dotnet test src/Ryujinx.Tests.Memory/Ryujinx.Tests.Memory.csproj -c Release
